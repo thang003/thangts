@@ -7,6 +7,11 @@ export interface AppOptions {
   appSecret: string;
   sendText: SendText;
   handler?: MessageHandler;
+  /**
+   * Gọi khi Fanpage gửi tin cho khách (sự kiện message_echoes), ví dụ nhân viên trả lời
+   * từ hộp thư Fanpage. appId là app đã gửi tin: tin do chính bot gửi có appId của App này.
+   */
+  onPageEcho?: (msg: { psid: string; text: string; appId?: string }) => Promise<void> | void;
   logger?: Pick<Console, "info" | "error">;
 }
 
@@ -15,7 +20,8 @@ type RawRequest = Request & { rawBody?: Buffer };
 // Dạng rút gọn của payload webhook Messenger (chỉ phần cần dùng).
 interface MessagingEvent {
   sender?: { id?: string };
-  message?: { text?: string; is_echo?: boolean };
+  recipient?: { id?: string };
+  message?: { text?: string; is_echo?: boolean; app_id?: number | string };
 }
 interface WebhookBody {
   object?: string;
@@ -69,9 +75,22 @@ export function createApp(opts: AppOptions) {
     // vẫn ổn với bot nhỏ. Nếu sau này xử lý lâu (AI), nên chuyển sang hàng đợi.
     const events = (body.entry ?? []).flatMap((e) => e.messaging ?? []);
     for (const ev of events) {
-      const psid = ev.sender?.id;
       const text = ev.message?.text;
-      if (!psid || !text || ev.message?.is_echo) continue;
+      if (ev.message?.is_echo) {
+        // Tin echo: người gửi là Fanpage, người nhận là khách.
+        const psid = ev.recipient?.id;
+        if (psid && text && opts.onPageEcho) {
+          try {
+            const appId = ev.message.app_id;
+            await opts.onPageEcho({ psid, text, appId: appId === undefined ? undefined : String(appId) });
+          } catch (err) {
+            log.error(`Lỗi xử lý tin echo tới ${psid}:`, err);
+          }
+        }
+        continue;
+      }
+      const psid = ev.sender?.id;
+      if (!psid || !text) continue;
       try {
         const result = await handler({ psid, text });
         if (result.reply) await opts.sendText(psid, result.reply);

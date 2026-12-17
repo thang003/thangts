@@ -78,6 +78,21 @@ describe("POST /webhook (nhận tin)", () => {
   });
 });
 
+describe("Tin echo của Fanpage", () => {
+  it("gọi onPageEcho với psid của khách", async () => {
+    const onPageEcho = vi.fn();
+    const { app, sendText } = makeApp({ onPageEcho });
+    const body = JSON.stringify({
+      object: "page",
+      entry: [{ messaging: [{ sender: { id: "PAGE" }, recipient: { id: "USER3" }, message: { text: "nhân viên trả lời", is_echo: true, app_id: 123 } }] }],
+    });
+    const res = await request(app).post("/webhook").set("Content-Type", "application/json").set("X-Hub-Signature-256", sign(body)).send(body);
+    expect(res.status).toBe(200);
+    expect(onPageEcho).toHaveBeenCalledWith({ psid: "USER3", text: "nhân viên trả lời", appId: "123" });
+    expect(sendText).not.toHaveBeenCalled();
+  });
+});
+
 describe("Send API", () => {
   it("gọi Graph API đúng định dạng", async () => {
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));

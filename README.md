@@ -64,6 +64,8 @@ type MessageHandler = (msg: { psid: string; text: string }) =>
 
 Trả `reply` để gửi lại cho khách, `handoff: true` để đánh dấu cần người thật. Bỏ trống `handler` thì bot echo.
 
+Tùy chọn `onPageEcho({ psid, text, appId })` được gọi khi Fanpage gửi tin cho khách (sự kiện `message_echoes`, cần đăng ký trường này ở bước Webhook), ví dụ khi nhân viên trả lời trực tiếp. Tin do chính bot gửi cũng đến đây, có `appId` là ID của App.
+
 ## Kiểm thử
 
 ```bash
